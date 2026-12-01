@@ -157,7 +157,7 @@ async function fillTaxonStats(fileConfig, taxonKey, taxonName, taxonObj, wikiNam
                 let row = list[taxonName] || false;
                 console.log('SGCN CSV result', taxonName, row);
                 let sgcn = row ? (row['VT_SGCN'] || '').trim() : '';
-                eleSgcn.innerHTML = '&nbsp' + (sgcn || 'N/A');
+                eleSgcn.innerHTML = '&nbsp' + (sgcn || 'Not Ranked');
             }).catch(err => {
                 console.error('getStoredTnEListCsv (SGCN) ERROR', err);
                 eleSgcn.innerHTML = '';
