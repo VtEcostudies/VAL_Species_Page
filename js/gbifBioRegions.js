@@ -1,6 +1,8 @@
 /*
-    Biophysical Regions tab: a small map of Vermont's nine ANR biophysical regions, with the
-    regions where GBIF holds occurrence records of the taxon shaded. No individual points are drawn.
+    Range by Region tab: a small map of Vermont's nine ANR biophysical regions, with the regions
+    where GBIF holds occurrence records of the taxon shaded. No individual points are drawn.
+    Beside the map, a table gives each region's record count and records by decade, with an
+    All regions total that links to the data explorer.
 
     For each region we ask GBIF for a count only (limit=0) inside that region's outline, through
     occQuery, so the requests share the page's rate-limit handling and daily cache. Region outlines
@@ -110,6 +112,10 @@ function drawShell(ele) {
         + '<input type="range" class="yrFrom" aria-label="From year">'
         + '<input type="range" class="yrTo" aria-label="To year"></div>';
     const rows = document.createElement('table');
+    const head = document.createElement('tr');
+    head.className = 'bioRegionHead';
+    head.innerHTML = '<td></td><td class="bioRegionCount">Records</td><td class="bioRegionSparkHead">By decade</td>';
+    rows.appendChild(head);
     vtBioRegions.regions.forEach(r => {
         const path = document.createElementNS(SVG_NS, 'path');
         path.setAttribute('d', r.d);
@@ -126,12 +132,20 @@ function drawShell(ele) {
         const cnt = document.createElement('td');
         cnt.className = 'bioRegionCount';
         cnt.textContent = '…';
-        tr.append(name, cnt);
+        const spark = document.createElement('td');
+        spark.className = 'bioRegionSpark';
+        tr.append(name, cnt, spark);
         //Hovering a row outlines its region on the map
         tr.addEventListener('mouseenter', () => path.classList.add('hover'));
         tr.addEventListener('mouseleave', () => path.classList.remove('hover'));
         rows.appendChild(tr);
     });
+    //Totals row: all regions together
+    const all = document.createElement('tr');
+    all.className = 'bioRegionTotal';
+    all.dataset.region = 'all';
+    all.innerHTML = '<td>All regions</td><td class="bioRegionCount">…</td><td class="bioRegionSpark"></td>';
+    rows.appendChild(all);
     const note = document.createElement('div');
     note.className = 'bioRegionNote';
     note.textContent = 'Loading GBIF records…';
@@ -153,6 +167,7 @@ function initYearSlider(ele, data) {
     const from = box.querySelector('.yrFrom'), to = box.querySelector('.yrTo');
     for (const inp of [from, to]) {inp.min = min; inp.max = max; inp.step = 1;}
     from.value = min; to.value = max;
+    drawSparks(ele, data, min, max);
     const redraw = () => {
         let a = Number(from.value), b = Number(to.value);
         if (a > b) {if (document.activeElement === from) {from.value = a = b;} else {to.value = b = a;}}
@@ -162,6 +177,11 @@ function initYearSlider(ele, data) {
         const range = box.querySelector('.bioRegionRange');
         range.style.left = `${(a - min) / span * 100}%`;
         range.style.right = `${(max - b) / span * 100}%`;
+        //Dim the decade bars that fall wholly outside the chosen years
+        ele.querySelectorAll('.bioRegionSpark rect').forEach(r => {
+            const d0 = Number(r.dataset.decade);
+            r.classList.toggle('out', d0 + 9 < a || d0 > b);
+        });
         fillCounts(ele, data.map(d => {
             if (!d) {return null;}
             if (all) {return d.total;}
@@ -195,16 +215,68 @@ function fillCounts(ele, counts, allYears = true) {
         cell.textContent = nFmt.format(c);
         path.querySelector('title').textContent = `${r.name}: ${nFmt.format(c)} record${c == 1 ? '' : 's'}`;
     });
-    const note = ele.querySelector('.bioRegionNote');
-    note.textContent = `Shaded: ${found} of ${vtBioRegions.regions.length} regions with GBIF records, from `;
+    //The total links to the data explorer, which shows all records of the taxon (with or without coordinates)
+    const totCell = ele.querySelector('tr.bioRegionTotal .bioRegionCount');
+    totCell.innerHTML = '';
     const num = document.createElement(ele.dataset.explore ? 'a' : 'span');
-    num.textContent = nFmt.format(total);
+    num.textContent = unknown ? `${nFmt.format(total)}+` : nFmt.format(total);
     if (ele.dataset.explore) {
         num.href = ele.dataset.explore;
-        num.title = 'Open all Vermont records of this taxon in the data explorer';
+        num.title = 'Records with coordinates in these regions. Click to open all Vermont records of this taxon in the data explorer.';
     }
-    note.append(num, ` ${allYears ? '' : 'dated '}records with coordinates.`);
-    if (unknown) {note.append(` GBIF did not answer for ${unknown} region${unknown == 1 ? '' : 's'}; reload to try again.`);}
+    totCell.appendChild(num);
+    //The note is only for problems now
+    const note = ele.querySelector('.bioRegionNote');
+    note.textContent = unknown ? `GBIF did not answer for ${unknown} region${unknown == 1 ? '' : 's'}; reload to try again.` : '';
+    note.hidden = !unknown;
     ele.querySelector('svg').setAttribute('aria-label',
         `Map of Vermont biophysical regions. ${found} of ${vtBioRegions.regions.length} regions have GBIF records.`);
+}
+
+/*
+    Records by decade for each region: one small bar per decade, from the decade of the earliest
+    record in any region to the current decade. Each row is scaled to its own busiest decade
+    (square-root scale, so a few old records still show), because the point is the shape of each
+    region's history, not comparing regions - the counts column does that.
+*/
+function drawSparks(ele, data, min, max) {
+    const first = Math.floor(min / 10) * 10, last = Math.floor(max / 10) * 10;
+    const decades = [];
+    for (let d = first; d <= last; d += 10) {decades.push(d);}
+    const bw = 9, gap = 2, h = 16, w = decades.length * (bw + gap) - gap;
+    const head = ele.querySelector('.bioRegionSparkHead');
+    if (head) {head.textContent = `By decade, ${first}s–${last}s`;}
+    const allYears = {};
+    data.forEach(d => {if (d) {for (const [y, c] of Object.entries(d.byYear)) {allYears[y] = (allYears[y] || 0) + c;}}});
+    const rowsToDraw = vtBioRegions.regions.map((r, i) => ({id: r.id, name: r.name, d: data[i]}))
+        .concat([{id: 'all', name: 'All regions', d: {byYear: allYears}}]);
+    rowsToDraw.forEach(r => {
+        const td = ele.querySelector(`tr[data-region="${r.id}"] .bioRegionSpark`);
+        td.innerHTML = '';
+        const d = r.d;
+        if (!d) {return;}
+        const per = decades.map(dec => {
+            let n = 0;
+            for (const [y, c] of Object.entries(d.byYear)) {if (y >= dec && y < dec + 10) {n += c;}}
+            return n;
+        });
+        const top = Math.max(...per);
+        const svg = document.createElementNS(SVG_NS, 'svg');
+        svg.setAttribute('width', w); svg.setAttribute('height', h);
+        svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+        decades.forEach((dec, j) => {
+            const n = per[j];
+            const bh = n ? Math.max(2, Math.round(Math.sqrt(n / top) * h)) : 1;
+            const rect = document.createElementNS(SVG_NS, 'rect');
+            rect.setAttribute('x', j * (bw + gap)); rect.setAttribute('y', h - bh);
+            rect.setAttribute('width', bw); rect.setAttribute('height', bh);
+            rect.dataset.decade = dec;
+            if (!n) {rect.classList.add('none');}
+            const t = document.createElementNS(SVG_NS, 'title');
+            t.textContent = `${r.name}, ${dec}s: ${nFmt.format(n)} record${n == 1 ? '' : 's'}`;
+            rect.appendChild(t);
+            svg.appendChild(rect);
+        });
+        td.appendChild(svg);
+    });
 }

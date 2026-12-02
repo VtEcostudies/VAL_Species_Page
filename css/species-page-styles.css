@@ -268,7 +268,7 @@ header {
   position: absolute;
   top: 0;
   bottom: 0;
-  background: #3f7d3a;
+  background: #555;
   border-radius: 2px;
 }
 .bioRegionSlider input[type=range] {
@@ -296,7 +296,7 @@ header {
   height: 16px;
   border-radius: 50%;
   background: #fff;
-  border: 2px solid #3f7d3a;
+  border: 2px solid #555;
   cursor: pointer;
 }
 .bioRegionSlider input[type=range]::-moz-range-thumb {
@@ -305,6 +305,43 @@ header {
   height: 13px;
   border-radius: 50%;
   background: #fff;
-  border: 2px solid #3f7d3a;
+  border: 2px solid #555;
   cursor: pointer;
+}
+.bioRegionList tr.bioRegionHead td {
+  font-size: 11px;
+  color: #777;
+  border-bottom: none;
+  padding-bottom: 0;
+}
+.bioRegionSpark {
+  padding-left: 14px !important;
+  line-height: 0;
+  vertical-align: bottom;
+}
+.bioRegionSpark svg {
+  display: block;
+  margin-bottom: 2px;
+}
+.bioRegionSpark rect {
+  fill: #6b6b6b;
+}
+.bioRegionSpark rect.none {
+  fill: #ddd;
+}
+.bioRegionSpark rect.out {
+  fill: #d6d6d6;
+}
+.bioRegionSpark rect.none.out {
+  fill: #eee;
+}
+.bioRegionList tr.bioRegionTotal td {
+  color: inherit;
+  font-weight: 600;
+  border-top: 1px solid #999;
+  border-bottom: none;
+  padding-top: 3px;
+}
+.bioRegionList tr.bioRegionTotal td:first-child {
+  padding-left: 16px;
 }
