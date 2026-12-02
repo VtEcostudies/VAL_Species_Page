@@ -199,22 +199,35 @@ header {
   font-size: 13px;
   min-width: 0;
 }
+/*
+  VAL_Web_Utilities/css/pheno.css is also loaded on the profile page. It styles every
+  table, tr and td, mostly with !important (black row borders, centred text, no padding,
+  full width). The region table rules below use !important and table-scoped selectors
+  to win over those. Selectors need .bioRegionList in them to outrank pheno.css.
+*/
 .bioRegionList table {
   border-collapse: collapse;
+  width: auto;
+}
+.bioRegionList tr {
+  border: none !important;
 }
 .bioRegionList td {
-  padding: 1px 6px 1px 0;
-  border-bottom: 1px solid #e6e6e6;
+  padding: 1px 6px 1px 0 !important;
+  border: none !important;
+  border-bottom: 1px solid #e6e6e6 !important;
+  text-align: left !important;
+  font-size: inherit;
   color: #777;
 }
 .bioRegionList tr.on td {
   color: inherit;
 }
 .bioRegionList td.bioRegionCount {
-  text-align: right;
+  text-align: right !important;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  padding-left: 14px;
+  padding-left: 14px !important;
 }
 .bioRegionKey {
   display: inline-block;
@@ -311,10 +324,10 @@ header {
 .bioRegionList tr.bioRegionHead td {
   font-size: 11px;
   color: #777;
-  border-bottom: none;
-  padding-bottom: 0;
+  border-bottom: none !important;
+  padding-bottom: 0 !important;
 }
-.bioRegionSpark {
+.bioRegionList td.bioRegionSpark {
   padding-left: 14px !important;
   line-height: 0;
   vertical-align: bottom;
@@ -338,10 +351,10 @@ header {
 .bioRegionList tr.bioRegionTotal td {
   color: inherit;
   font-weight: 600;
-  border-top: 1px solid #999;
-  border-bottom: none;
-  padding-top: 3px;
+  border-top: 1px solid #999 !important;
+  border-bottom: none !important;
+  padding-top: 3px !important;
 }
 .bioRegionList tr.bioRegionTotal td:first-child {
-  padding-left: 16px;
+  padding-left: 16px !important;
 }
