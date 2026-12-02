@@ -223,6 +223,12 @@ header {
 .bioRegionList tr.on td {
   color: inherit;
 }
+.bioRegionList tr.bioRegionLink {
+  cursor: pointer;
+}
+.bioRegionList tr.bioRegionLink:hover td {
+  background: #f2f2f2;
+}
 .bioRegionList td.bioRegionCount {
   text-align: right !important;
   font-variant-numeric: tabular-nums;

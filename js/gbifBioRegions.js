@@ -2,7 +2,8 @@
     Range by Region tab: a small map of Vermont's nine ANR biophysical regions, with the regions
     where GBIF holds occurrence records of the taxon shaded. No individual points are drawn.
     Beside the map, a table gives each region's record count and records by decade, with an
-    All regions total that links to the data explorer.
+    All regions total. Each row links to the data explorer, filtered to that region's outline
+    and to the years chosen on the slider.
 
     For each region we ask GBIF for a count only (limit=0) inside that region's outline, through
     occQuery, so the requests share the page's rate-limit handling and daily cache. Region outlines
@@ -138,6 +139,7 @@ function drawShell(ele) {
         //Hovering a row outlines its region on the map
         tr.addEventListener('mouseenter', () => path.classList.add('hover'));
         tr.addEventListener('mouseleave', () => path.classList.remove('hover'));
+        followRowLink(tr);
         rows.appendChild(tr);
     });
     //Totals row: all regions together
@@ -145,6 +147,7 @@ function drawShell(ele) {
     all.className = 'bioRegionTotal';
     all.dataset.region = 'all';
     all.innerHTML = '<td>All regions</td><td class="bioRegionCount">…</td><td class="bioRegionSpark"></td>';
+    followRowLink(all);
     rows.appendChild(all);
     const note = document.createElement('div');
     note.className = 'bioRegionNote';
@@ -188,7 +191,7 @@ function initYearSlider(ele, data) {
             let n = 0;
             for (const [y, c] of Object.entries(d.byYear)) {if (y >= a && y <= b) {n += c;}}
             return n;
-        }), all);
+        }), all ? null : [a, b]);
     };
     from.addEventListener('input', redraw);
     to.addEventListener('input', redraw);
@@ -196,35 +199,67 @@ function initYearSlider(ele, data) {
     redraw();
 }
 
-function fillCounts(ele, counts, allYears = true) {
+/*
+    Data explorer link for one row: the taxon, plus the region's outline (all regions: none) and
+    the slider's years (full range: none). The explorer reads 'gbif-year' because WordPress
+    reserves the query parameter 'year'. A split region passes one geometry per piece, which
+    GBIF ORs together.
+*/
+function exploreHref(ele, region, years) {
+    if (!ele.dataset.explore) {return null;}
+    let href = ele.dataset.explore;
+    if (region) {href += region.wkt.map(wkt => `&geometry=${encodeURIComponent(wkt)}`).join('');}
+    if (years) {href += `&gbif-year=${years[0] == years[1] ? years[0] : `${years[0]},${years[1]}`}`;}
+    return href;
+}
+
+//Put a row's count in its cell, as a link to the data explorer when there is one
+function setCountCell(row, text, href, title) {
+    const cell = row.querySelector('.bioRegionCount');
+    cell.innerHTML = '';
+    const num = document.createElement(href ? 'a' : 'span');
+    num.textContent = text;
+    if (href) {num.href = href; num.title = title;}
+    cell.appendChild(num);
+    row.classList.toggle('bioRegionLink', !!href);
+    row.title = href ? title : '';
+}
+
+//Clicking anywhere on a linked row follows its count link
+function followRowLink(row) {
+    row.addEventListener('click', evt => {
+        const link = row.querySelector('.bioRegionCount a');
+        if (link && !evt.target.closest('a')) {link.click();}
+    });
+}
+
+function fillCounts(ele, counts, years = null) {
     let found = 0, total = 0, unknown = 0;
+    const during = years ? ` from ${years[0] == years[1] ? years[0] : `${years[0]} to ${years[1]}`}` : '';
     vtBioRegions.regions.forEach((r, i) => {
         const c = counts[i];
         const path = ele.querySelector(`path[data-region="${r.id}"]`);
         const row = ele.querySelector(`tr[data-region="${r.id}"]`);
-        const cell = row.querySelector('.bioRegionCount');
         path.classList.remove('on'); row.classList.remove('on');
+        //No link for a region with no records. One GBIF did not answer keeps its link, since the explorer may.
+        const href = c === 0 ? null : exploreHref(ele, r, years);
+        const tip = `Click to open records of this taxon in ${r.name}${during} in the data explorer.`;
         if (c === null) {
             unknown++;
-            cell.textContent = '?';
+            setCountCell(row, '?', href, tip);
             path.querySelector('title').textContent = `${r.name}: no answer from GBIF`;
             return;
         }
         total += c;
         if (c > 0) {found++; path.classList.add('on'); row.classList.add('on');}
-        cell.textContent = nFmt.format(c);
+        setCountCell(row, nFmt.format(c), href, tip);
         path.querySelector('title').textContent = `${r.name}: ${nFmt.format(c)} record${c == 1 ? '' : 's'}`;
     });
     //The total links to the data explorer, which shows all records of the taxon (with or without coordinates)
-    const totCell = ele.querySelector('tr.bioRegionTotal .bioRegionCount');
-    totCell.innerHTML = '';
-    const num = document.createElement(ele.dataset.explore ? 'a' : 'span');
-    num.textContent = unknown ? `${nFmt.format(total)}+` : nFmt.format(total);
-    if (ele.dataset.explore) {
-        num.href = ele.dataset.explore;
-        num.title = 'Records with coordinates in these regions. Click to open all Vermont records of this taxon in the data explorer.';
-    }
-    totCell.appendChild(num);
+    setCountCell(ele.querySelector('tr.bioRegionTotal'),
+        unknown ? `${nFmt.format(total)}+` : nFmt.format(total),
+        exploreHref(ele, null, years),
+        `Records with coordinates in these regions. Click to open all Vermont records of this taxon${during} in the data explorer.`);
     //The note is only for problems now
     const note = ele.querySelector('.bioRegionNote');
     note.textContent = unknown ? `GBIF did not answer for ${unknown} region${unknown == 1 ? '' : 's'}; reload to try again.` : '';
