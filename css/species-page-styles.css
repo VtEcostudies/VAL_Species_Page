@@ -229,21 +229,31 @@ header {
 }
 .bioRegionNote {
   font-size: 12px;
+  line-height: 1.35;
   color: #666;
-  margin-top: 6px;
+  margin-top: 4px;
   max-width: 36em;
 }
 .bioRegionYears {
-  margin-bottom: 6px;
-  max-width: 320px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+  max-width: 360px;
+}
+.bioRegionYears[hidden] {
+  display: none;
 }
 .bioRegionYearLabel {
   font-weight: 600;
   font-size: 13px;
+  white-space: nowrap;
+  min-width: 9.5em;
 }
 .bioRegionSlider {
   position: relative;
   height: 22px;
+  flex: 1;
 }
 .bioRegionTrack {
   position: absolute;
