@@ -165,3 +165,183 @@ header {
     width: 80px;                                                    /* NEW */
     z-index: 10;                                                    /* NEW */
   }
+
+/* Biophysical Regions tab (js/gbifBioRegions.js) */
+.bioRegionTab {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+  height: 100%;
+}
+.bioRegionMap {
+  height: 260px;
+  width: auto;
+  flex: none;
+}
+.bioRegionMap path {
+  fill: #e4e2dc;
+  stroke: #fff;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  transition: fill 0.15s;
+}
+.bioRegionMap path.on {
+  fill: #3f7d3a;
+}
+.bioRegionMap path.hover {
+  stroke: #000;
+  stroke-width: 3;
+}
+.bioRegionTab.loading .bioRegionMap path {
+  opacity: 0.55;
+}
+.bioRegionList {
+  font-size: 13px;
+  min-width: 0;
+}
+.bioRegionList table {
+  border-collapse: collapse;
+}
+.bioRegionList td {
+  padding: 1px 6px 1px 0;
+  border-bottom: 1px solid #e6e6e6;
+  color: #777;
+}
+.bioRegionList tr.on td {
+  color: inherit;
+}
+.bioRegionList td.bioRegionCount {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  padding-left: 14px;
+}
+.bioRegionKey {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  margin-right: 6px;
+  background: #e4e2dc;
+}
+.bioRegionList tr.on .bioRegionKey {
+  background: #3f7d3a;
+}
+.bioRegionNote {
+  font-size: 12px;
+  line-height: 1.35;
+  color: #666;
+  margin-top: 4px;
+  max-width: 36em;
+}
+.bioRegionYears {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+  max-width: 360px;
+}
+.bioRegionYears[hidden] {
+  display: none;
+}
+.bioRegionYearLabel {
+  font-weight: 600;
+  font-size: 13px;
+  white-space: nowrap;
+  min-width: 9.5em;
+}
+.bioRegionSlider {
+  position: relative;
+  height: 22px;
+  flex: 1;
+}
+.bioRegionTrack {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 9px;
+  height: 4px;
+  background: #ddd;
+  border-radius: 2px;
+}
+.bioRegionRange {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: #555;
+  border-radius: 2px;
+}
+.bioRegionSlider input[type=range] {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 22px;
+  margin: 0;
+  background: none;
+  pointer-events: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.bioRegionSlider input[type=range]::-webkit-slider-runnable-track {
+  background: none;
+}
+.bioRegionSlider input[type=range]::-moz-range-track {
+  background: none;
+}
+.bioRegionSlider input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  pointer-events: auto;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid #555;
+  cursor: pointer;
+}
+.bioRegionSlider input[type=range]::-moz-range-thumb {
+  pointer-events: auto;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid #555;
+  cursor: pointer;
+}
+.bioRegionList tr.bioRegionHead td {
+  font-size: 11px;
+  color: #777;
+  border-bottom: none;
+  padding-bottom: 0;
+}
+.bioRegionSpark {
+  padding-left: 14px !important;
+  line-height: 0;
+  vertical-align: bottom;
+}
+.bioRegionSpark svg {
+  display: block;
+  margin-bottom: 2px;
+}
+.bioRegionSpark rect {
+  fill: #6b6b6b;
+}
+.bioRegionSpark rect.none {
+  fill: #ddd;
+}
+.bioRegionSpark rect.out {
+  fill: #d6d6d6;
+}
+.bioRegionSpark rect.none.out {
+  fill: #eee;
+}
+.bioRegionList tr.bioRegionTotal td {
+  color: inherit;
+  font-weight: 600;
+  border-top: 1px solid #999;
+  border-bottom: none;
+  padding-top: 3px;
+}
+.bioRegionList tr.bioRegionTotal td:first-child {
+  padding-left: 16px;
+}

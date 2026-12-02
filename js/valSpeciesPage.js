@@ -1,5 +1,7 @@
+import './profileLayout.js'; //MUST BE FIRST: adds the page markup before other modules look for their elements
 import { getDistribution } from './valDistSuitMap.js'
 import { gbifCountsByYearByTaxonKey, gbifCountsByYearByTaxonName } from './gbifCountsByYear.js'
+import { initBioRegionTab } from './gbifBioRegions.js'
 import { gbifCountsByMonthByTaxonKey, gbifCountsByMonthByTaxonName } from './gbifCountsByMonth.js'
 import { gbifCountsByDateByTaxonKey, gbifCountsByDateByTaxonName } from './gbifCountsByDate.js';
 import { getGbifSynonymsByHigherTaxonKey, getGbifSynonymsFromKey } from '../../VAL_Web_Utilities/js/fetchGbifSpecies.js';
@@ -426,6 +428,7 @@ function fillPageItems(fileConfig, taxonKey, taxonName, taxonObj, wikiName) {
     gbifD3PhenologyByTaxonKey(taxonKey, 'speciesCountsByWeek', fileConfig, siteName);
     gbifCountsByYearByTaxonKey(taxonKey, 'speciesCountsByYear', fileConfig, siteName);
     inatTaxonObsDonut(taxonName, taxonObj.rank, taxonObj.parent, 'inatTaxonObsDonut', fileConfig.dataConfig.inatProject);
+    initBioRegionTab(taxonKey, 'speciesBioRegions', fileConfig, siteName); //map loads when its tab is first opened
     if ('val' == siteName) {
         getDistribution(taxonName, 'speciesDistribution', 'speciesDistMissing', fileConfig);
         gbifInfo.then(info => {
