@@ -427,7 +427,7 @@ function fillPageItems(fileConfig, taxonKey, taxonName, taxonObj, wikiName) {
     gbifD3PhenologyByTaxonKey(taxonKey, 'speciesCountsByWeek', fileConfig, siteName);
     gbifCountsByYearByTaxonKey(taxonKey, 'speciesCountsByYear', fileConfig, siteName);
     inatTaxonObsDonut(taxonName, taxonObj.rank, taxonObj.parent, 'inatTaxonObsDonut', fileConfig.dataConfig.inatProject);
-    initBioRegionTab(taxonKey, 'speciesBioRegions', fileConfig); //map loads when its tab is first opened
+    initBioRegionTab(taxonKey, 'speciesBioRegions', fileConfig, siteName); //map loads when its tab is first opened
     if ('val' == siteName) {
         getDistribution(taxonName, 'speciesDistribution', 'speciesDistMissing', fileConfig);
         gbifInfo.then(info => {

@@ -57,13 +57,17 @@ async function countRegion(region, search, fileConfig) {
     return {total, byYear};
 }
 
-export async function gbifBioRegionsByTaxonKey(taxonKey, htmlId, fileConfig) {
+export async function gbifBioRegionsByTaxonKey(taxonKey, htmlId, fileConfig, siteName = 'val') {
     const ele = document.getElementById(htmlId);
     if (!ele) {return;}
     drawShell(ele);
     try {
         const search = await taxonSearchTerm(taxonKey, fileConfig);
         console.log(`gbifBioRegionsByTaxonKey(${taxonKey}) | searchTerm:`, search);
+        //Same explorer link as the Vermont Records count at the top of the page: all records, not
+        //just the ones with coordinates that this map can place.
+        const exploreUrl = fileConfig.dataConfig.exploreUrl;
+        if (exploreUrl) {ele.dataset.explore = `${exploreUrl}?siteName=${siteName}&${search}&view=MAP`;}
         const data = await Promise.all(vtBioRegions.regions.map(r => countRegion(r, search, fileConfig)));
         ele.classList.remove('loading');
         initYearSlider(ele, data);
@@ -77,14 +81,14 @@ export async function gbifBioRegionsByTaxonKey(taxonKey, htmlId, fileConfig) {
     Load the map the first time its tab is opened, so the page does not spend GBIF requests on a
     tab nobody looks at. The tab itself is switched by openTab() in the page's inline script.
 */
-export function initBioRegionTab(taxonKey, htmlId, fileConfig, tabId = 'regionTab') {
+export function initBioRegionTab(taxonKey, htmlId, fileConfig, siteName = 'val', tabId = 'regionTab') {
     const tab = document.getElementById(tabId);
     if (!tab) {return;}
     let loaded = false;
     tab.addEventListener('click', () => {
         if (loaded) {return;}
         loaded = true;
-        gbifBioRegionsByTaxonKey(taxonKey, htmlId, fileConfig);
+        gbifBioRegionsByTaxonKey(taxonKey, htmlId, fileConfig, siteName);
     });
 }
 
@@ -191,9 +195,16 @@ function fillCounts(ele, counts, allYears = true) {
         cell.textContent = nFmt.format(c);
         path.querySelector('title').textContent = `${r.name}: ${nFmt.format(c)} record${c == 1 ? '' : 's'}`;
     });
-    let msg = `Shaded: ${found} of ${vtBioRegions.regions.length} regions with GBIF records, from ${nFmt.format(total)} ${allYears ? '' : 'dated '}records with coordinates.`;
-    if (unknown) {msg += ` GBIF did not answer for ${unknown} region${unknown == 1 ? '' : 's'}; reload to try again.`;}
-    ele.querySelector('.bioRegionNote').textContent = msg;
+    const note = ele.querySelector('.bioRegionNote');
+    note.textContent = `Shaded: ${found} of ${vtBioRegions.regions.length} regions with GBIF records, from `;
+    const num = document.createElement(ele.dataset.explore ? 'a' : 'span');
+    num.textContent = nFmt.format(total);
+    if (ele.dataset.explore) {
+        num.href = ele.dataset.explore;
+        num.title = 'Open all Vermont records of this taxon in the data explorer';
+    }
+    note.append(num, ` ${allYears ? '' : 'dated '}records with coordinates.`);
+    if (unknown) {note.append(` GBIF did not answer for ${unknown} region${unknown == 1 ? '' : 's'}; reload to try again.`);}
     ele.querySelector('svg').setAttribute('aria-label',
         `Map of Vermont biophysical regions. ${found} of ${vtBioRegions.regions.length} regions have GBIF records.`);
 }
