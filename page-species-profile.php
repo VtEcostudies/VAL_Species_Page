@@ -67,6 +67,7 @@
                         <button id="phenoTab" class="tabLinksTop" onclick="openTab(event, 'Phenology', 'tabContentTop', 'tabLinksTop')">Phenology</button>
                         <button id="histoTab" class="tabLinksTop" onclick="openTab(event, 'History', 'tabContentTop', 'tabLinksTop')">History</button>
                         <button id="obsIdTab" class="tabLinksTop" onclick="openTab(event, 'NeedsId', 'tabContentTop', 'tabLinksTop')">iNaturalist</button>
+                        <button id="regionTab" class="tabLinksTop" onclick="openTab(event, 'Regions', 'tabContentTop', 'tabLinksTop')">Biophysical Regions</button>
                     </div>
                     <div id="Phenology" class="tabContentTop">
                         <div id="speciesCountsByWeek" class=""></div>
@@ -76,6 +77,9 @@
                     </div>
                     <div id="NeedsId" class="tabContentTop">
                         <div id="inatTaxonObsDonut" class=""></div>
+                    </div>
+                    <div id="Regions" class="tabContentTop">
+                        <div id="speciesBioRegions"></div>
                     </div>
                 </div>
             </div>

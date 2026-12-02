@@ -1,0 +1,199 @@
+/*
+    Biophysical Regions tab: a small map of Vermont's nine ANR biophysical regions, with the
+    regions where GBIF holds occurrence records of the taxon shaded. No individual points are drawn.
+
+    For each region we ask GBIF for a count only (limit=0) inside that region's outline, through
+    occQuery, so the requests share the page's rate-limit handling and daily cache. Region outlines
+    come from js/vtBioRegionsData.js, which scripts/build_vt_bioregions.py generates from
+    geojson/Polygon_VT_Biophysical_Regions.geojson. Large regions are split into two or three
+    non-overlapping pieces so each request stays short enough for GBIF; their counts are summed.
+
+    The taxon is resolved the same way as the History tab (gbifCountsByYear.js): the species-list
+    key's backbone nubKey, plus any drill-down sub-keys.
+
+    Each region query asks for a year facet as well, so the year-range slider can redraw the map
+    from counts already in hand, with no new GBIF requests. With the full range selected the
+    counts include records that have no year; any narrower range counts only dated records.
+
+    Records counted: occurrenceStatus PRESENT, no geospatial issues, and basis of record other
+    than fossil or living (captive or cultivated) specimen. Records without coordinates cannot be
+    placed in a region and are not counted here.
+*/
+import { occQuery } from "../../VAL_Web_Utilities/js/gbifOccQuery.js";
+import { getDrillSubTaxonKeys, getNubKey } from "../../VAL_Web_Utilities/js/gbifOccFacetCounts.js";
+import { getGbifTaxonFromKey } from "../../VAL_Web_Utilities/js/fetchGbifSpecies.js";
+import { vtBioRegions } from "./vtBioRegionsData.js";
+
+const RECORD_FILTER = 'occurrenceStatus=PRESENT&hasGeospatialIssue=false'
+    + ['HUMAN_OBSERVATION', 'MACHINE_OBSERVATION', 'PRESERVED_SPECIMEN', 'MATERIAL_SAMPLE', 'OCCURRENCE', 'OBSERVATION']
+        .map(b => `&basisOfRecord=${b}`).join('');
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const nFmt = new Intl.NumberFormat();
+
+async function taxonSearchTerm(taxonKey, fileConfig) {
+    let self = await getGbifTaxonFromKey(taxonKey);
+    let nub = await getNubKey(self);
+    let srch = `taxonKey=${nub ? nub : taxonKey}`;
+    let subs = await getDrillSubTaxonKeys(fileConfig, self, nub);
+    for (const key of subs.keys) {srch += `&taxonKey=${key}`;}
+    return srch;
+}
+
+//One count per region piece, with a year facet. A piece GBIF did not answer makes the whole region
+//unknown (null), never a partial number.
+async function countRegion(region, search, fileConfig) {
+    const parts = await Promise.all(region.wkt.map(wkt =>
+        occQuery(fileConfig, {search: `${search}&${RECORD_FILTER}`, dropScopeTaxa: true,
+                              facet: 'year', facetArgs: 'facetLimit=1000',
+                              scope: [`geometry=${wkt.replace(/ /g, '+')}`]})
+    ));
+    if (parts.some(p => !Number.isFinite(p.total))) {return null;}
+    const byYear = {};
+    let total = 0;
+    for (const p of parts) {
+        total += p.total;
+        for (const [yr, n] of Object.entries(p.counts)) {byYear[yr] = (byYear[yr] || 0) + n;}
+    }
+    return {total, byYear};
+}
+
+export async function gbifBioRegionsByTaxonKey(taxonKey, htmlId, fileConfig) {
+    const ele = document.getElementById(htmlId);
+    if (!ele) {return;}
+    drawShell(ele);
+    try {
+        const search = await taxonSearchTerm(taxonKey, fileConfig);
+        console.log(`gbifBioRegionsByTaxonKey(${taxonKey}) | searchTerm:`, search);
+        const data = await Promise.all(vtBioRegions.regions.map(r => countRegion(r, search, fileConfig)));
+        ele.classList.remove('loading');
+        initYearSlider(ele, data);
+    } catch (err) {
+        console.log('ERROR gbifBioRegionsByTaxonKey:', err);
+        ele.querySelector('.bioRegionNote').textContent = 'Could not load GBIF records for the biophysical regions.';
+    }
+}
+
+/*
+    Load the map the first time its tab is opened, so the page does not spend GBIF requests on a
+    tab nobody looks at. The tab itself is switched by openTab() in the page's inline script.
+*/
+export function initBioRegionTab(taxonKey, htmlId, fileConfig, tabId = 'regionTab') {
+    const tab = document.getElementById(tabId);
+    if (!tab) {return;}
+    let loaded = false;
+    tab.addEventListener('click', () => {
+        if (loaded) {return;}
+        loaded = true;
+        gbifBioRegionsByTaxonKey(taxonKey, htmlId, fileConfig);
+    });
+}
+
+function drawShell(ele) {
+    ele.innerHTML = '';
+    ele.classList.add('bioRegionTab', 'loading');
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${vtBioRegions.width} ${vtBioRegions.height}`);
+    svg.setAttribute('class', 'bioRegionMap');
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', 'Map of Vermont biophysical regions');
+    const list = document.createElement('div');
+    list.className = 'bioRegionList';
+    const years = document.createElement('div');
+    years.className = 'bioRegionYears';
+    years.hidden = true;
+    years.innerHTML = '<div class="bioRegionYearLabel"></div>'
+        + '<div class="bioRegionSlider"><div class="bioRegionTrack"><div class="bioRegionRange"></div></div>'
+        + '<input type="range" class="yrFrom" aria-label="From year">'
+        + '<input type="range" class="yrTo" aria-label="To year"></div>';
+    const rows = document.createElement('table');
+    vtBioRegions.regions.forEach(r => {
+        const path = document.createElementNS(SVG_NS, 'path');
+        path.setAttribute('d', r.d);
+        path.dataset.region = r.id;
+        const title = document.createElementNS(SVG_NS, 'title');
+        title.textContent = r.name;
+        path.appendChild(title);
+        svg.appendChild(path);
+        const tr = document.createElement('tr');
+        tr.dataset.region = r.id;
+        const name = document.createElement('td');
+        name.innerHTML = '<i class="bioRegionKey"></i>';
+        name.appendChild(document.createTextNode(r.name));
+        const cnt = document.createElement('td');
+        cnt.className = 'bioRegionCount';
+        cnt.textContent = '…';
+        tr.append(name, cnt);
+        //Hovering a row outlines its region on the map
+        tr.addEventListener('mouseenter', () => path.classList.add('hover'));
+        tr.addEventListener('mouseleave', () => path.classList.remove('hover'));
+        rows.appendChild(tr);
+    });
+    const note = document.createElement('div');
+    note.className = 'bioRegionNote';
+    note.textContent = 'Loading GBIF records…';
+    list.append(years, rows, note);
+    ele.append(svg, list);
+}
+
+/*
+    Year-range slider: two range inputs over one track. The earliest year is the earliest
+    record in any region; the latest is the current year. Full range = all records.
+*/
+function initYearSlider(ele, data) {
+    const yrs = [];
+    data.forEach(d => {if (d) {Object.keys(d.byYear).forEach(y => yrs.push(Number(y)));}});
+    const thisYear = new Date().getFullYear();
+    const min = yrs.length ? Math.min(...yrs) : thisYear;
+    const max = Math.max(thisYear, ...yrs);
+    const box = ele.querySelector('.bioRegionYears');
+    const from = box.querySelector('.yrFrom'), to = box.querySelector('.yrTo');
+    for (const inp of [from, to]) {inp.min = min; inp.max = max; inp.step = 1;}
+    from.value = min; to.value = max;
+    const redraw = () => {
+        let a = Number(from.value), b = Number(to.value);
+        if (a > b) {if (document.activeElement === from) {from.value = a = b;} else {to.value = b = a;}}
+        const all = (a == min && b == max);
+        box.querySelector('.bioRegionYearLabel').textContent = all ? `All years (${min}–${max})` : (a == b ? `${a}` : `${a}–${b}`);
+        const span = max - min || 1;
+        const range = box.querySelector('.bioRegionRange');
+        range.style.left = `${(a - min) / span * 100}%`;
+        range.style.right = `${(max - b) / span * 100}%`;
+        fillCounts(ele, data.map(d => {
+            if (!d) {return null;}
+            if (all) {return d.total;}
+            let n = 0;
+            for (const [y, c] of Object.entries(d.byYear)) {if (y >= a && y <= b) {n += c;}}
+            return n;
+        }), all);
+    };
+    from.addEventListener('input', redraw);
+    to.addEventListener('input', redraw);
+    box.hidden = yrs.length < 2;
+    redraw();
+}
+
+function fillCounts(ele, counts, allYears = true) {
+    let found = 0, total = 0, unknown = 0;
+    vtBioRegions.regions.forEach((r, i) => {
+        const c = counts[i];
+        const path = ele.querySelector(`path[data-region="${r.id}"]`);
+        const row = ele.querySelector(`tr[data-region="${r.id}"]`);
+        const cell = row.querySelector('.bioRegionCount');
+        path.classList.remove('on'); row.classList.remove('on');
+        if (c === null) {
+            unknown++;
+            cell.textContent = '?';
+            path.querySelector('title').textContent = `${r.name}: no answer from GBIF`;
+            return;
+        }
+        total += c;
+        if (c > 0) {found++; path.classList.add('on'); row.classList.add('on');}
+        cell.textContent = nFmt.format(c);
+        path.querySelector('title').textContent = `${r.name}: ${nFmt.format(c)} record${c == 1 ? '' : 's'}`;
+    });
+    let msg = `Shaded: ${found} of ${vtBioRegions.regions.length} regions with GBIF records, from ${nFmt.format(total)} ${allYears ? '' : 'dated '}records with coordinates.`;
+    if (unknown) {msg += ` GBIF did not answer for ${unknown} region${unknown == 1 ? '' : 's'}; reload to try again.`;}
+    ele.querySelector('.bioRegionNote').textContent = msg;
+    ele.querySelector('svg').setAttribute('aria-label',
+        `Map of Vermont biophysical regions. ${found} of ${vtBioRegions.regions.length} regions have GBIF records.`);
+}
