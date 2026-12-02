@@ -1,3 +1,4 @@
+import './profileLayout.js'; //MUST BE FIRST: adds the page markup before other modules look for their elements
 import { getDistribution } from './valDistSuitMap.js'
 import { gbifCountsByYearByTaxonKey, gbifCountsByYearByTaxonName } from './gbifCountsByYear.js'
 import { initBioRegionTab } from './gbifBioRegions.js'
