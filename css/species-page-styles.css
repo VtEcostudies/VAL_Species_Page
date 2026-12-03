@@ -173,10 +173,22 @@ header {
   align-items: flex-start;
   height: 100%;
 }
+/*
+  The map gives up width before the table does: it is 160px wide (260px tall) when there is
+  room, and shrinks toward 80px on narrower screens, so region names can stay on one line.
+  flex-shrink 10000 makes the map take all of any shortfall (the table's share rounds to 0); once it reaches its
+  min-width, the table shrinks and names wrap.
+*/
 .bioRegionMap {
-  height: 260px;
-  width: auto;
-  flex: none;
+  flex: 0 10000 160px;
+  min-width: 80px;
+  width: 160px;
+  height: auto;
+}
+/* A landscape map (Martha's Vineyard) needs more width to be legible */
+.bioRegionMap.wide {
+  flex-basis: 260px;
+  width: 260px;
 }
 .bioRegionMap path {
   fill: #e4e2dc;
@@ -204,6 +216,11 @@ header {
   table, tr and td, mostly with !important (black row borders, centred text, no padding,
   full width). The region table rules below use !important and table-scoped selectors
   to win over those. Selectors need .bioRegionList in them to outrank pheno.css.
+
+  On WordPress, the VAL theme's css/gbif-data-styles.css also caps every cell with
+  'table td {max-width:100px; word-wrap:break-word}', which wrapped region names over two
+  or three lines. max-width and word-wrap below undo that, so names only wrap when the
+  tab is too narrow for them.
 */
 .bioRegionList table {
   border-collapse: collapse;
@@ -219,6 +236,10 @@ header {
   text-align: left !important;
   font-size: inherit;
   color: #777;
+  max-width: none !important;
+  word-wrap: normal !important;
+  overflow-wrap: normal !important;
+  line-height: 1.25; /* keeps slider + 9 regions + totals + note inside the 280px tab */
 }
 .bioRegionList tr.on td {
   color: inherit;
@@ -233,7 +254,7 @@ header {
   text-align: right !important;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  padding-left: 14px !important;
+  padding-left: 10px !important;
 }
 .bioRegionKey {
   display: inline-block;
@@ -334,7 +355,7 @@ header {
   padding-bottom: 0 !important;
 }
 .bioRegionList td.bioRegionSpark {
-  padding-left: 14px !important;
+  padding-left: 10px !important;
   line-height: 0;
   vertical-align: bottom;
 }

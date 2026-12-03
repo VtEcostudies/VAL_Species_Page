@@ -12,7 +12,6 @@ import { inatTaxonObsDonut } from '../../VAL_Web_Utilities/js/inatTaxonObservati
 import { getGbifTaxonKeyFromName, findListTaxonByNameAndRank, getGbifTaxonFromKey, getGbifVernacularsFromKey, getParentRank, parseNameToRank } from '../../VAL_Web_Utilities/js/fetchGbifSpecies.js';
 import { gbifPhenologyByTaxonKeys, gbifPhenologyByTaxonNames } from '../../VAL_Web_Utilities/js/gbifPhenologyModule.js';
 import { gbifD3PhenologyByTaxonName, gbifD3PhenologyByTaxonKey } from '../../VAL_Web_Utilities/js/gbifD3PhenologyByWeek.js';
-import { getStoredConservationStatus } from '../../VAL_Web_Utilities/js/fetchGoogleSheetsData.js';
 import { getStoredNatureServeRanks } from '../../VAL_Web_Utilities/js/fetchNatureServeData.js';
 import { getStoredTnEListCsv } from '../../VAL_Web_Utilities/js/fetchTnEListCsv.js';
 import { getStoredData } from '../../VAL_Web_Utilities/js/storedData.js';
@@ -127,57 +126,49 @@ async function fillTaxonStats(fileConfig, taxonKey, taxonName, taxonObj, wikiNam
         if (eleGrnk) {eleGrnk.innerHTML = '&nbspN/A';}
         eleSrnk.innerHTML = '&nbspN/A';
     }
-    if ('statusMVAL'==dataConfig.conservationStatusName) {
-        // MVAL hack: MESA reports 'SC' (Special Concern) alongside T/E. T&E + SGCN still sourced from Google Sheets.
-        let shtInfo = getStoredConservationStatus(dataConfig.conservationStatusName);
-        shtInfo.then(sheetSranks => {
-            let ssr = sheetSranks[taxonName] ? sheetSranks[taxonName] : false;
-            console.log('conservationStatus result (MVAL)', taxonName, ssr);
-            let tne = (ssr ? (ssr.TandE ? ssr.TandE : false) : false);
-            eleSgcn.innerHTML = (ssr ? (ssr.SGCN ? `&nbsp~&nbsp${ssr.SGCN}` : '') : '');
-            eleTndE.innerHTML = '&nbsp' + (tne === 'T' ? 'Threatened' : (tne === 'E' ? 'Endangered' : (tne === 'SC' ? 'Special Concern' : 'N/A')));
+    // T&E from site-configured CSV (see dataConfig.tneListPath), keyed on 'Scientific Name'. State Status is a code:
+    // E or T (Vermont marks a few E* or T*), or SC for Massachusetts Special Concern.
+    const tneNames = {E: 'Endangered', T: 'Threatened', SC: 'Special Concern'};
+    if (dataConfig.tneListPath) {
+        console.log(`T&E source: ${dataConfig.tneListPath} for ${taxonName}`);
+        getStoredTnEListCsv(dataConfig.tneListPath).then(list => {
+            let row = list[taxonName] || false;
+            console.log('T&E CSV result', taxonName, row);
+            let tne = row ? (row['State Status'] || '').replace('*', '').trim().toUpperCase() : '';
+            eleTndE.innerHTML = '&nbsp' + (tneNames[tne] || 'N/A');
+        }).catch(err => {
+            console.error('getStoredTnEListCsv ERROR', err);
+            eleTndE.innerHTML = '&nbspN/A';
         });
     } else {
-        // T&E from site-configured CSV (see dataConfig.tneListPath)
-        if (dataConfig.tneListPath) {
-            console.log(`T&E source: ${dataConfig.tneListPath} for ${taxonName}`);
-            getStoredTnEListCsv(dataConfig.tneListPath).then(list => {
-                let row = list[taxonName] || false;
-                console.log('T&E CSV result', taxonName, row);
-                let tne = row ? (row['State Status'] || '').charAt(0).toUpperCase() : '';
-                eleTndE.innerHTML = '&nbsp' + (tne === 'T' ? 'Threatened' : (tne === 'E' ? 'Endangered' : 'N/A'));
-            }).catch(err => {
-                console.error('getStoredTnEListCsv ERROR', err);
-                eleTndE.innerHTML = '&nbspN/A';
-            });
-        } else {
-            eleTndE.innerHTML = '&nbspN/A';
-        }
-        // SGCN from site-configured CSV (see dataConfig.sgcnListPath), keyed on scientificName
-        if (dataConfig.sgcnListPath) {
-            console.log(`SGCN source: ${dataConfig.sgcnListPath} for ${taxonName}`);
-            getStoredTnEListCsv(dataConfig.sgcnListPath, 'scientificName').then(list => {
-                let row = list[taxonName] || false;
-                console.log('SGCN CSV result', taxonName, row);
-                let sgcn = row ? (row['VT_SGCN'] || '').trim() : '';
-                eleSgcn.innerHTML = '&nbsp' + (sgcn || 'Not Ranked');
-            }).catch(err => {
-                console.error('getStoredTnEListCsv (SGCN) ERROR', err);
-                eleSgcn.innerHTML = '';
-            });
-        } else {
+        eleTndE.innerHTML = '&nbspN/A';
+    }
+    /* Former Google Sheets source for S-Rank / SGCN / T&E — retained for reference.
+    let shtInfo = getStoredConservationStatus(dataConfig.conservationStatusName);
+    shtInfo.then(sheetSranks => {
+        let ssr = sheetSranks[taxonName] ? sheetSranks[taxonName] : false;
+        let tne = (ssr ? (ssr.TandE ? ssr.TandE : false) : false);
+        eleSrnk.innerHTML = '&nbsp' + (ssr ? (ssr.S_RANK ? ssr.S_RANK : 'N/A') : 'N/A');
+        eleSgcn.innerHTML = (ssr ? (ssr.SGCN ? `&nbsp~&nbsp${ssr.SGCN}` : '') : '');
+        eleTndE.innerHTML = '&nbsp' + (tne ? ('T'==tne ? 'Threatened' : ('E'==tne ? 'Endangered' : 'N/A')) : 'N/A');
+    });
+    */
+    // SGCN from site-configured CSV (see dataConfig.sgcnListPath), keyed on scientificName. The column shown is
+    // dataConfig.sgcnListColumn: VT_SGCN (a tier, eg. High) for Vermont sites, MA_SGCN for mval. Not on the list: Not Ranked.
+    if (dataConfig.sgcnListPath) {
+        const sgcnCol = dataConfig.sgcnListColumn || 'VT_SGCN';
+        console.log(`SGCN source: ${dataConfig.sgcnListPath} (${sgcnCol}) for ${taxonName}`);
+        getStoredTnEListCsv(dataConfig.sgcnListPath, 'scientificName').then(list => {
+            let row = list[taxonName] || false;
+            console.log('SGCN CSV result', taxonName, row);
+            let sgcn = row ? (row[sgcnCol] || '').trim() : '';
+            eleSgcn.innerHTML = '&nbsp' + (sgcn || 'Not Ranked');
+        }).catch(err => {
+            console.error('getStoredTnEListCsv (SGCN) ERROR', err);
             eleSgcn.innerHTML = '';
-        }
-        /* Former Google Sheets source for S-Rank / SGCN / T&E — retained for reference.
-        let shtInfo = getStoredConservationStatus(dataConfig.conservationStatusName);
-        shtInfo.then(sheetSranks => {
-            let ssr = sheetSranks[taxonName] ? sheetSranks[taxonName] : false;
-            let tne = (ssr ? (ssr.TandE ? ssr.TandE : false) : false);
-            eleSrnk.innerHTML = '&nbsp' + (ssr ? (ssr.S_RANK ? ssr.S_RANK : 'N/A') : 'N/A');
-            eleSgcn.innerHTML = (ssr ? (ssr.SGCN ? `&nbsp~&nbsp${ssr.SGCN}` : '') : '');
-            eleTndE.innerHTML = '&nbsp' + (tne ? ('T'==tne ? 'Threatened' : ('E'==tne ? 'Endangered' : 'N/A')) : 'N/A');
         });
-        */
+    } else {
+        eleSgcn.innerHTML = '';
     }
     if (taxonObj.accepted) { //there is an 'accepted' value, so we're showing a synonym
         eleTaxn.innerHTML += ` => <a href="${profileUrl}?siteName=${siteName}&taxonKey=${taxonObj.acceptedKey}">${taxonObj.accepted}</a> (ACCEPTED)`;

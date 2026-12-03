@@ -24,12 +24,12 @@ function MapOverlayAdd(e) {
     console.log('valDistMap::MapOverlayAdd', e);
 }
 
-export async function getDistributionLeafletOverlay(taxonName) {
+export async function getDistributionLeafletOverlay(taxonName, fileConfig) {
     console.log('valDistMap::getDistribution', taxonName);
     if (!distMap) {
         distMap = await addDistMap();
     }
-    let imageUrl = getImgSource(taxonName); //'https://maps.lib.utexas.edu/maps/historical/newark_nj_1922.jpg';
+    let imageUrl = getImgSource(taxonName, fileConfig); //'https://maps.lib.utexas.edu/maps/historical/newark_nj_1922.jpg';
     let imageBounds = [[45.0, -73.6], [42.5, -71.5]];
     let options = {
         bounds: imageBounds
@@ -59,7 +59,7 @@ export function getDistribution(taxonName, imagId, paraId, fileConfig) {
     let eleImg = document.getElementById(imagId);
     let elePrg = document.getElementById(paraId);
     if (eleImg) {
-        eleImg.src = getImgSource(taxonName);
+        eleImg.src = getImgSource(taxonName, fileConfig);
         eleImg.onerror = (err) => {
             console.log(`ERROR getDistribution ERROR`, err);
             eleImg.style.display='none';
