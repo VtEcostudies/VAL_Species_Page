@@ -15,6 +15,7 @@ import { gbifD3PhenologyByTaxonName, gbifD3PhenologyByTaxonKey } from '../../VAL
 import { getStoredConservationStatus } from '../../VAL_Web_Utilities/js/fetchGoogleSheetsData.js';
 import { getStoredNatureServeRanks } from '../../VAL_Web_Utilities/js/fetchNatureServeData.js';
 import { getStoredTnEListCsv } from '../../VAL_Web_Utilities/js/fetchTnEListCsv.js';
+import { getStoredData } from '../../VAL_Web_Utilities/js/storedData.js';
 /*
 let getStoredConservationStatus;
 import('../../VAL_Web_Utilities/js/fetchGoogleSheetsData.js').then(file => {
@@ -345,11 +346,19 @@ There's specific failures to handle:
 - taxonName doesn't match when it should (eg. Sterna, Sternaspis)
 - 
  */
-function startUp() {
+async function startUp() {
     const objUrlParams = new URLSearchParams(window.location.search);
-    siteName = objUrlParams.get('siteName');
-    console.log('Query Param siteName:', siteName);
-    siteName = siteName ? siteName : 'val';
+    /*
+        siteName, in order of precedence:
+        1. the page URL's siteName param, eg. ?siteName=vtButterflies
+        2. the hosting site's own atlas, which localSiteConfig.js stores when the page loads it
+           (each WordPress theme deploys its own copy, eg. 'val' on VAL and 'mval' on MVAL)
+        3. 'val'
+    */
+    const httpSite = objUrlParams.get('siteName');
+    const storSite = await getStoredData('siteName');
+    console.log('Query Param siteName:', httpSite, '| localSiteConfig siteName:', storSite);
+    siteName = httpSite || storSite || 'val';
     var taxonName = objUrlParams.get('taxonName');
     console.log('Query Param taxonName:', taxonName);
     var taxonRank = objUrlParams.get('taxonRank');
