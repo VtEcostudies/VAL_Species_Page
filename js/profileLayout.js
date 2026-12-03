@@ -5,8 +5,8 @@
     page-species-profile.php in VAL_Species_Page, VAL_Data_Explorers and
     VAL_Remote_Explorers), so every layout change had to be made six times. The body
     now lives here, and each host page only provides its <head> and an empty container.
-    The only WordPress copy left is VAL_Data_Explorers/page-species-profile.php, which
-    is the one the live site uses.
+    The WordPress template is shared/page-species-profile.php in VAL_WordPress_Explorers
+    (MVAL still runs an older one, mval/page-species-profile.php there).
 
         <div id="speciesProfile"></div>                         (static html pages)
         <div id="speciesProfile" data-layout="wordpress"></div> (WordPress templates)
