@@ -4,19 +4,20 @@
 
 import { fetchImgFile } from "../../VAL_Web_Utilities/js/commonUtilities.js";
 
-const imgDistFileUrl = `https://vtatlasoflife.org/species_profiles/distribution-png`;
+//Distribution maps are in species_profiles/distribution-png on the app server (gbifDataConfig.js hostConfig.appUrls)
+const imgDistFileUrl = fileConfig => `${fileConfig.hostConfig.appUrls.speciesProfiles}distribution-png`;
 
-export async function fetchSpeciesDistMap(taxonName=false, xtn='png') {
+export async function fetchSpeciesDistMap(taxonName=false, fileConfig, xtn='png') {
     if (taxonName) {
-        return await fetchImgFile(`${imgDistFileUrl}/${taxonName.split(' ').join('_')}.${xtn}`, xtn);
+        return await fetchImgFile(`${imgDistFileUrl(fileConfig)}/${taxonName.split(' ').join('_')}.${xtn}`, xtn);
     } else {
         console.log(`fetchSpeciesDistMap | No taxonName`);
         return false;
     }
 }
 
-export function getImgSource(taxonName=false) {
-    let imgUrl = `${imgDistFileUrl}/${taxonName.split(' ').join('_')}.png`;
+export function getImgSource(taxonName=false, fileConfig) {
+    let imgUrl = `${imgDistFileUrl(fileConfig)}/${taxonName.split(' ').join('_')}.png`;
     console.log(`fetchSpeciesDistMap::getImgSource | `, imgUrl);
     return imgUrl;
 }
