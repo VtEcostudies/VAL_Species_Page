@@ -47,12 +47,22 @@ async function fetchAll(searchTerm, fileConfig) {
     const res = await occQuery(fileConfig, {search:searchTerm, facet:'year', facetArgs:FACET_ARGS,
                                             dropScopeTaxa:true, scope: fileConfig ? null : VT_SCOPE});
     if (res.missed) {throw new Error(`gbifCountsByYear: ${res.missed} of ${res.queries.length} queries unanswered`);}
+    /*
+        GBIF only returns facets for years that have records. Fill in every year from the first
+        record through this year, with zeros, so years without records show up on the chart as
+        gaps. Running through this year, not the last record, also shows recent absences.
+    */
     let max = 0, counts = [];
-    for (const [year, val] of Object.entries(res.counts)) {
-        max = val > max ? val : max;
-        counts.push({'name':Number(year), 'count':val});
+    const years = Object.keys(res.counts).map(Number).filter(Number.isInteger);
+    if (years.length) {
+        const first = Math.min(...years);
+        const last = Math.max(new Date().getFullYear(), ...years);
+        for (let year = first; year <= last; year++) {
+            const count = res.counts[year] || 0;
+            max = count > max ? count : max;
+            counts.push({'name':year, 'count':count});
+        }
     }
-    counts.sort((a,b) => {return a.index > b.index;})
     return {total:res.total, max:max, counts:counts};
 }
 export async function gbifCountsByYearByTaxonName(taxonName, taxonRank, htmlId, fileConfig, siteName) {
@@ -135,46 +145,64 @@ function gbifCountsByYear(data, htmlId, siteName) {
     }
     svg.append("g").call(yAxis);
 
-    // Bars
-    svg.selectAll("mybar")
+    /*
+        One column per year: a full-height, invisible hit area plus the bar. The hit area lets
+        users hover a year with no records (its bar has no height) and see that it is zero.
+        Years with records get a bar at least MIN_BAR px tall, so a year with a handful of
+        records is still visibly different from an empty year when other years have thousands.
+    */
+    const MIN_BAR = 2;
+    const barTop = d => d.count ? Math.min(y(d.count), height - MIN_BAR) : height;
+    const pad = (x.step() - x.bandwidth()) / 2;
+    const cols = svg.selectAll("g.yearCol")
         .data(data.counts)
         .enter()
-        .append("rect")
-        .attr("x", function(d) { return x(d.name); })
-        .attr("y", function(d) { return y(d.count); })
-        .attr("width", x.bandwidth())
-        .attr("height", function(d) { return height - y(d.count); })
-        .attr("fill", "#69b3a2")
+        .append("g")
+        .attr("class", "yearCol")
+        .attr("transform", d => `translate(${x(d.name)},0)`)
         .on("mouseover", handleMouseOver)
         .on("mouseout", handleMouseOut)
         .on("click", handleClick)
-        .style("cursor", "pointer");
-        
+        .style("cursor", d => d.count ? "pointer" : "default");
+    cols.append("rect")
+        .attr("class", "yearHit")
+        .attr("x", -pad)
+        .attr("width", x.step())
+        .attr("height", height)
+        .attr("fill", "#000")
+        .attr("fill-opacity", 0);
+    cols.append("rect")
+        .attr("class", "yearBar")
+        .attr("y", barTop)
+        .attr("width", x.bandwidth())
+        .attr("height", d => height - barTop(d))
+        .attr("fill", "#69b3a2");
+
     let tooltip = d3.select(`#${htmlId}`).append("div").attr("class", "d3tooltip");;
 
     // Mouseover event handler
     function handleMouseOver(event, d) {
-        d3.select(this)
-            .attr("fill", "orange"); // Change color or add other effects on mouseover
-
-        // Display data in the console or update a tooltip
-        //console.log("Mouseover: ", d);
+        const col = d3.select(this);
+        col.select(".yearBar").attr("fill", "orange");
+        col.select(".yearHit").attr("fill-opacity", 0.06); // shade the column, so an empty year shows where it is
 
         tooltip
-            .html(`Year: ${d.name}<br>Count: ${d.count}`)
+            .html(`Year: ${d.name}<br>${d.count ? `Count: ${d.count}` : 'No records'}`)
             .style("left", (event.pageX-50) + "px")
             .style("top", (event.pageY-50) + "px")
             .style("display", "block");
     }
     // Mouseout event handler
     function handleMouseOut(event, d) {
-        d3.select(this)
-            .attr("fill", "#69b3a2"); // Change back to the original color on mouseout
-        
+        const col = d3.select(this);
+        col.select(".yearBar").attr("fill", "#69b3a2");
+        col.select(".yearHit").attr("fill-opacity", 0);
+
         tooltip.style("display", "none");
     }
     // Click event handler
     function handleClick(event, d) {
+        if (!d.count) {return;} //nothing to explore for a year with no records
         //recall that Wordpress reserves the query parameter 'year'. We end-run around that by using param gbif-year
         //which is converted to 'year' within our gbif data widget implementation.
         let url = `${exploreUrl}?siteName=${siteName}&${searchTerm}&gbif-year=${d.name}&view=TABLE`;
